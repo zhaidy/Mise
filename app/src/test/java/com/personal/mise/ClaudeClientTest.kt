@@ -3,6 +3,7 @@ package com.personal.mise
 import com.personal.mise.ai.AiSchema
 import com.personal.mise.ai.AiUnavailableException
 import com.personal.mise.ai.ClaudeClient
+import com.personal.mise.ai.ClaudeEffort
 import com.personal.mise.importer.ImportException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +23,16 @@ class ClaudeClientTest {
         assertEquals("medium", config.getString("effort"))
         assertEquals("json_schema", config.getJSONObject("format").getString("type"))
         assertEquals(schema.toString(), config.getJSONObject("format").getJSONObject("schema").toString())
+    }
+
+    @Test
+    fun `思考深度按设置填`() {
+        assertEquals("low", ClaudeClient.requestBody("claude-opus-5-5", "整理", AiSchema.obj(), effort = ClaudeEffort.LOW)
+            .getJSONObject("output_config").getString("effort"))
+        assertEquals("high", ClaudeClient.requestBody("claude-fable-5-2", "整理", AiSchema.obj(), effort = ClaudeEffort.HIGH)
+            .getJSONObject("output_config").getString("effort"))
+        // 聊天不受设置影响
+        assertEquals("low", ClaudeClient.chatBody("claude-fable-5-2", "你是做菜助手", emptyList()).getJSONObject("output_config").getString("effort"))
     }
 
     @Test
