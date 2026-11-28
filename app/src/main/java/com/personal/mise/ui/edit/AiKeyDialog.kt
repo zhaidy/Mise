@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.personal.mise.ai.AiModel
 import com.personal.mise.ai.AiProvider
 import com.personal.mise.ai.ClaudeClient
+import com.personal.mise.ai.ClaudeEffort
 import com.personal.mise.ui.common.MiseIcons
 import com.personal.mise.ui.common.rememberApp
 import java.time.Instant
@@ -60,6 +61,7 @@ fun AiKeyDialog(confirmLabel: String, onDismiss: () -> Unit, onConfirm: () -> Un
     var keys by remember { mutableStateOf(AiProvider.entries.associateWith { settings.key(it) }) }
     val key = keys.getValue(provider)
     var cellularFallback by rememberSaveable { mutableStateOf(settings.cellularFallback) }
+    var claudeEffort by rememberSaveable { mutableStateOf(settings.claudeEffort) }
     // 勾选的模型按保存的顺序排在前面，没勾的排在后面；存的是 AiModel.key
     var enabled by rememberSaveable { mutableStateOf(settings.models.map { it.key }) }
     var order by rememberSaveable { mutableStateOf(enabled + AiModel.ALL.map { it.key }.filter { it !in enabled }) }
@@ -81,6 +83,8 @@ fun AiKeyDialog(confirmLabel: String, onDismiss: () -> Unit, onConfirm: () -> Un
                     onEnabledChange = { enabled = it },
                 )
                 Spacer(Modifier.height(12.dp))
+                ClaudeEffortFields(claudeEffort) { claudeEffort = it }
+                Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Wi-Fi 连不上时改用移动数据", style = MaterialTheme.typography.bodyMedium)
@@ -98,6 +102,7 @@ fun AiKeyDialog(confirmLabel: String, onDismiss: () -> Unit, onConfirm: () -> Un
                     // 切换服务商时填过的 Key 都保存，比如在 DeepSeek 下填了 Key 再切回 Gemini
                     keys.forEach { (p, k) -> settings.saveKey(p, k) }
                     settings.cellularFallback = cellularFallback
+                    settings.claudeEffort = claudeEffort
                     settings.models = order.filter { it in enabled }.mapNotNull(AiModel::fromKey)
                     onConfirm()
                 },
@@ -169,6 +174,22 @@ private fun ModelOrderFields(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Claude 整理菜谱、估热量这类请求想多深；聊天为了回得快固定用低 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ClaudeEffortFields(effort: ClaudeEffort, onChange: (ClaudeEffort) -> Unit) {
+    Text("Claude 思考深度", style = MaterialTheme.typography.bodyMedium)
+    Text(
+        "整理菜谱、估热量这类请求用；越高越细致，但更慢、用的 token 更多。聊天固定用低，回得快。只存在这台手机上",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ClaudeEffort.entries.forEach {
+            FilterChip(selected = it == effort, onClick = { onChange(it) }, label = { Text(it.label) })
         }
     }
 }

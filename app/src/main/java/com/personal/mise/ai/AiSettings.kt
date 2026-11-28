@@ -15,6 +15,13 @@ enum class AiProvider(val label: String, val keyHelp: String) {
     ANTHROPIC("Claude", "在 platform.claude.com 申请，预付费，余额用完就停"),
 }
 
+/** Claude 整理类请求的思考深度（Messages API 的 output_config.effort）；越高越细致，也越慢、越贵 */
+enum class ClaudeEffort(val api: String, val label: String) {
+    LOW("low", "低"),
+    MEDIUM("medium", "中"),
+    HIGH("high", "高"),
+}
+
 /** 一个可选的模型：哪一家、API 名、显示名 */
 data class AiModel(val provider: AiProvider, val id: String, val label: String) {
     /** 存在设置里的名字，比如 GEMINI:gemini-3.8-flash */
@@ -82,6 +89,13 @@ class AiSettings(context: Context) {
         get() = prefs.getBoolean(CELLULAR_FALLBACK, true)
         set(value) {
             prefs.edit().putBoolean(CELLULAR_FALLBACK, value).apply()
+        }
+
+    /** Claude 整理类请求的思考深度，存在本机，不同步；聊天不受影响 */
+    var claudeEffort: ClaudeEffort
+        get() = ClaudeEffort.entries.firstOrNull { it.name == prefs.getString(CLAUDE_EFFORT, null) } ?: ClaudeEffort.MEDIUM
+        set(value) {
+            prefs.edit().putString(CLAUDE_EFFORT, value.name).apply()
         }
 
     /** 勾选的模型，按顺序尝试：前一个额度用完、余额不足、连不上就换下一个；没填 Key 的跳过 */
@@ -154,6 +168,7 @@ class AiSettings(context: Context) {
         const val MODELS_SYNC_ID = "models"
 
         private const val CELLULAR_FALLBACK = "cellular_fallback"
+        private const val CLAUDE_EFFORT = "claude_effort"
         private const val MODELS = "models"
         private const val OLD_PROVIDER = "provider"
         private const val OLD_GEMINI_MODELS = "gemini_models"

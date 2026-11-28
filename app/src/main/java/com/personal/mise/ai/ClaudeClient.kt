@@ -12,7 +12,7 @@ import java.util.Base64
 
 /**
  * 调用 Claude 的 Messages API，用 output_config.format 按 JSON Schema 返回 JSON。
- * effort 用 medium，分调料碗、估热量这种要琢磨的活也想得够；这几个模型都不接受改 temperature，不设。
+ * effort 默认 medium，分调料碗、估热量这种要琢磨的活也想得够，AI 设置里可以改；这几个模型都不接受改 temperature，不设。
  * Opus 和 Fable 的安全检查偶尔会误拒，整理类的请求带上 fallbacks: "default"，被拒时服务器自动换个模型重跑。
  */
 class ClaudeClient(private val settings: AiSettings, private val http: AiHttp, private val usage: AiUsage) : AiProviderClient, AiChatProvider {
@@ -26,7 +26,7 @@ class ClaudeClient(private val settings: AiSettings, private val http: AiHttp, p
             .header("x-api-key", key)
             .header("anthropic-version", API_VERSION)
             .apply { if (hasFallback(model)) header("anthropic-beta", FALLBACK_BETA) }
-            .post(requestBody(model, prompt, schema, images).toString().toRequestBody("application/json".toMediaType()))
+            .post(requestBody(model, prompt, schema, images, settings.claudeEffort).toString().toRequestBody("application/json".toMediaType()))
             .build()
         val reply = http.execute(request, "Claude")
         if (!reply.isSuccessful) {
@@ -97,13 +97,19 @@ class ClaudeClient(private val settings: AiSettings, private val http: AiHttp, p
 
         fun displayName(model: String): String = MODELS.firstOrNull { it.first == model }?.second ?: modelDisplayName(model)
 
-        fun requestBody(model: String, prompt: String, schema: JSONObject, images: List<ByteArray> = emptyList()): JSONObject = JSONObject()
+        fun requestBody(
+            model: String,
+            prompt: String,
+            schema: JSONObject,
+            images: List<ByteArray> = emptyList(),
+            effort: ClaudeEffort = ClaudeEffort.MEDIUM,
+        ): JSONObject = JSONObject()
             .put("model", model)
             .put("max_tokens", 16000)
             .put(
                 "output_config",
                 JSONObject()
-                    .put("effort", "medium")
+                    .put("effort", effort.api)
                     .put("format", JSONObject().put("type", "json_schema").put("schema", schema)),
             )
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content(prompt, images))))
