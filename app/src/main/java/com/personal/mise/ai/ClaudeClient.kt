@@ -12,7 +12,8 @@ import java.util.Base64
 
 /**
  * 调用 Claude 的 Messages API，用 output_config.format 按 JSON Schema 返回 JSON。
- * effort 用 medium，分调料碗、估热量这种要琢磨的活也想得够；Haiku 和 Sonnet 都不接受改 temperature，不设。
+ * effort 用 medium，分调料碗、估热量这种要琢磨的活也想得够；这几个模型都不接受改 temperature，不设。
+ * Opus 和 Fable 的安全检查偶尔会误拒，整理类的请求带上 fallbacks: "default"，被拒时服务器自动换个模型重跑。
  */
 class ClaudeClient(private val settings: AiSettings, private val http: AiHttp, private val usage: AiUsage) : AiProviderClient, AiChatProvider {
 
@@ -24,6 +25,7 @@ class ClaudeClient(private val settings: AiSettings, private val http: AiHttp, p
             .url(ENDPOINT)
             .header("x-api-key", key)
             .header("anthropic-version", API_VERSION)
+            .apply { if (hasFallback(model)) header("anthropic-beta", FALLBACK_BETA) }
             .post(requestBody(model, prompt, schema, images).toString().toRequestBody("application/json".toMediaType()))
             .build()
         val reply = http.execute(request, "Claude")
@@ -35,7 +37,8 @@ class ClaudeClient(private val settings: AiSettings, private val http: AiHttp, p
         val json = replyJson(reply.body)
         usage.recordSuccess(model)
         usage.clearNoBalance(AiProvider.ANTHROPIC)
-        AiReply(json, displayName(model))
+        // 被拒后换了模型重跑的话，显示实际回答的那个
+        AiReply(json, displayName(replyModel(reply.body, model)))
     }
 
     override suspend fun chat(model: String, system: String, turns: List<ChatTurn>, onText: (String) -> Unit): String {
@@ -76,7 +79,21 @@ class ClaudeClient(private val settings: AiSettings, private val http: AiHttp, p
         val MODELS = listOf(
             "claude-haiku-5-5" to "Claude Haiku 5.5",
             "claude-sonnet-5-5" to "Claude Sonnet 5.5",
+            "claude-opus-5-5" to "Claude Opus 5.5",
+            "claude-fable-5-2" to "Claude Fable 5.2",
         )
+
+        private const val FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+        /**
+         * 被安全检查拒绝时服务器能不能换个模型重跑：Opus 和 Fable 可以；Haiku 没有可换的。
+         * 只用在整理类的请求上；聊天是流式的，中途换模型会把两段回复拼在一起，不加。
+         */
+        fun hasFallback(model: String): Boolean = model.startsWith("claude-opus-") || model.startsWith("claude-fable-")
+
+        /** 响应里实际回答的模型；读不到就用请求的 */
+        fun replyModel(body: String, requested: String): String =
+            runCatching { JSONObject(body).optString("model") }.getOrNull()?.takeIf { it.isNotBlank() } ?: requested
 
         fun displayName(model: String): String = MODELS.firstOrNull { it.first == model }?.second ?: modelDisplayName(model)
 
@@ -90,6 +107,7 @@ class ClaudeClient(private val settings: AiSettings, private val http: AiHttp, p
                     .put("format", JSONObject().put("type", "json_schema").put("schema", schema)),
             )
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content(prompt, images))))
+            .apply { if (hasFallback(model)) put("fallbacks", "default") }
 
         /** 聊天用的流式请求；聊天要回得快，effort 用 low */
         fun chatBody(model: String, system: String, turns: List<ChatTurn>): JSONObject = JSONObject()

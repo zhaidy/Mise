@@ -88,7 +88,7 @@ class MiseApp : Application() {
     }
     private val gemini by lazy { GeminiClient(aiSettings, aiUsage, AiHttp(aiSettings, cellular, readTimeoutSeconds = 90, onCellularUsed = onCellularUsed)) }
     private val agnes by lazy { AgnesClient(aiSettings, AiHttp(aiSettings, cellular, readTimeoutSeconds = 120, onCellularUsed = onCellularUsed), aiUsage) }
-    private val claude by lazy { ClaudeClient(aiSettings, AiHttp(aiSettings, cellular, readTimeoutSeconds = 120, onCellularUsed = onCellularUsed), aiUsage) }
+    private val claude by lazy { ClaudeClient(aiSettings, AiHttp(aiSettings, cellular, readTimeoutSeconds = 300, onCellularUsed = onCellularUsed), aiUsage) }
     private val ai: AiClient by lazy {
         SwitchableAiClient(
             aiSettings,

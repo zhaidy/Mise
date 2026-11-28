@@ -56,5 +56,25 @@ class ClaudeClientTest {
         assertFalse(ClaudeClient.error(401, null) is AiUnavailableException)
         assertEquals("Claude Haiku 5.5", ClaudeClient.displayName("claude-haiku-5-5"))
         assertEquals("Claude Sonnet 5.5", ClaudeClient.displayName("claude-sonnet-5-5"))
+        assertEquals("Claude Opus 5.5", ClaudeClient.displayName("claude-opus-5-5"))
+        assertEquals("Claude Fable 5.2", ClaudeClient.displayName("claude-fable-5-2"))
+    }
+
+    @Test
+    fun `Opus 和 Fable 整理时被拒让服务器换模型重跑，Haiku、Sonnet 和聊天不带`() {
+        listOf("claude-opus-5-5", "claude-fable-5-2").forEach {
+            assertEquals("default", ClaudeClient.requestBody(it, "整理", AiSchema.obj()).getString("fallbacks"))
+            assertFalse(ClaudeClient.chatBody(it, "你是做菜助手", emptyList()).has("fallbacks"))
+        }
+        listOf("claude-haiku-5-5", "claude-sonnet-5-5").forEach {
+            assertFalse(ClaudeClient.requestBody(it, "整理", AiSchema.obj()).has("fallbacks"))
+        }
+    }
+
+    @Test
+    fun `显示实际回答的模型`() {
+        assertEquals("claude-opus-5", ClaudeClient.replyModel("""{"model":"claude-opus-5","content":[]}""", "claude-fable-5-2"))
+        assertEquals("claude-fable-5-2", ClaudeClient.replyModel("不是 JSON", "claude-fable-5-2"))
+        assertEquals("Claude Opus 4.8", ClaudeClient.displayName("claude-opus-4-8"))
     }
 }
