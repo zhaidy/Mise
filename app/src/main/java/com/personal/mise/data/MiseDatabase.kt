@@ -32,12 +32,12 @@ abstract class MiseDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 
     companion object {
-        const val VERSION = 15
+        const val VERSION = 16
         const val NAME = "mise.db"
 
         fun create(context: Context): MiseDatabase =
             Room.databaseBuilder(context, MiseDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
                 .build()
     }
 }
@@ -211,5 +211,12 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
         db.execSQL("DROP TABLE step")
         db.execSQL("ALTER TABLE step_new RENAME TO step")
         db.execSQL("CREATE INDEX IF NOT EXISTS index_step_recipeId ON step (recipeId)")
+    }
+}
+
+/** v16：菜谱加 hiddenFromMenu，做不了的菜不上菜单 */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE recipe ADD COLUMN hiddenFromMenu INTEGER NOT NULL DEFAULT 0")
     }
 }

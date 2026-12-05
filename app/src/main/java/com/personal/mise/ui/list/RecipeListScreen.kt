@@ -73,6 +73,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -149,6 +150,9 @@ fun RecipeListScreen(
     var manageOpen by remember { mutableStateOf(false) }
     var menuShareOpen by remember { mutableStateOf(false) }
     var menuShareDates by rememberSaveable { mutableStateOf(true) }
+    // 导出菜单图片时手动去掉的菜（uid），每次打开导出框重新来
+    var menuShareSkip by remember { mutableStateOf(emptySet<String>()) }
+    var menuSharePicking by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -200,6 +204,16 @@ fun RecipeListScreen(
                 DropdownMenuItem(
                     text = { Text("分类和标签") },
                     onClick = { open = false; classifying = recipe },
+                )
+                DropdownMenuItem(
+                    text = { Text(if (recipe.hiddenFromMenu) "恢复上菜单" else "做不了，不上菜单") },
+                    onClick = {
+                        open = false
+                        scope.launch {
+                            app.repository.setHiddenFromMenu(recipe.id, !recipe.hiddenFromMenu)
+                            snackbar.showSnackbar(if (recipe.hiddenFromMenu) "「${recipe.title}」回到菜单了" else "「${recipe.title}」不上菜单了")
+                        }
+                    },
                 )
             }
         }
@@ -378,13 +392,19 @@ fun RecipeListScreen(
 
     if (menuShareOpen) {
         // 和菜单视图一样：按搜索词过滤，不管左栏的分类、标签筛选
-        val sections = remember(found, lastCooked) { RecipeMenu.sections(found.map { it.recipe }, lastCooked) }
+        val listed = remember(found, lastCooked) { RecipeMenu.sections(found.map { it.recipe }, lastCooked) }
+        val sections = remember(listed, menuShareSkip) {
+            if (menuShareSkip.isEmpty()) listed else RecipeMenu.sections(
+                found.map { it.recipe }.filter { it.uid !in menuShareSkip }, lastCooked,
+            )
+        }
+        val total = listed.sumOf { it.count }
         ShareImageDialog(
             title = "导出菜单图片",
             name = "家宴菜单",
-            key = Triple(sections, menuShareDates, query),
+            key = listOf(sections, menuShareDates, query),
             render = { ShareImage.menu(sections, app.images, withDates = menuShareDates) },
-            onDismiss = { menuShareOpen = false },
+            onDismiss = { menuShareOpen = false; menuShareSkip = emptySet() },
             options = {
                 if (query.isNotEmpty()) {
                     Text(
@@ -397,8 +417,58 @@ fun RecipeListScreen(
                     Text("写上次下厨的时间", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = menuShareDates, onCheckedChange = { menuShareDates = it })
                 }
+                Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "导出 ${sections.sumOf { it.count }} / $total 道",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = { menuSharePicking = true }) { Text("选择要哪些菜") }
+                }
             },
         )
+        if (menuSharePicking) {
+            AlertDialog(
+                onDismissRequest = { menuSharePicking = false },
+                title = { Text("选择要导出的菜") },
+                text = {
+                    LazyColumn {
+                        listed.forEach { section ->
+                            item(key = "h-${section.name}") {
+                                Text(
+                                    section.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                            section.groups.flatMap { it.items }.forEach { dish ->
+                                item(key = dish.recipe.uid) {
+                                    val checked = dish.recipe.uid !in menuShareSkip
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            val uid = dish.recipe.uid
+                                            menuShareSkip = if (checked) menuShareSkip + uid else menuShareSkip - uid
+                                        },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(checked = checked, onCheckedChange = null)
+                                        Text(dish.recipe.title, Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { menuSharePicking = false }) { Text("好了") } },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { menuShareSkip = emptySet() }) { Text("全选") }
+                        TextButton(onClick = { menuShareSkip = listed.flatMap { s -> s.groups.flatMap { it.items } }.map { it.recipe.uid }.toSet() }) { Text("全不选") }
+                    }
+                },
+            )
+        }
     }
 
     update?.let { info ->

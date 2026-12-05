@@ -68,4 +68,13 @@ class RecipeMenuTest {
         assertEquals(listOf(RecipeMenu.OTHER), sections.map { it.name })
         assertEquals(2, sections[0].count)
     }
+
+    @Test
+    fun `做不了的菜不上菜单`() {
+        val hidden = recipe("佛跳墙", "家常菜").copy(hiddenFromMenu = true)
+        val sections = RecipeMenu.sections(listOf(recipe("番茄炒蛋", "家常菜"), hidden), emptyMap(), today)
+        assertEquals(1, sections.size)
+        assertEquals(listOf("番茄炒蛋"), sections[0].groups.flatMap { g -> g.items.map { it.recipe.title } })
+        assertEquals(emptyList<Any>(), RecipeMenu.sections(listOf(hidden), emptyMap(), today))
+    }
 }

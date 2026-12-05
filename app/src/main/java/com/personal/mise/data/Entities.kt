@@ -42,6 +42,8 @@ data class Recipe(
     val review: String? = null,
     /** AI 估的每一步要多久、能不能走开（StepTimes 的 JSON），多菜时间线用；空表示还没估 */
     val stepTimes: String? = null,
+    /** 做不了的菜：不排进菜单视图和导出的菜单图片，菜谱本身照常在卡片里 */
+    val hiddenFromMenu: Boolean = false,
 )
 
 @Entity(
