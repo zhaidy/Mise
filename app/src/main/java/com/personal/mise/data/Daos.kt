@@ -77,6 +77,9 @@ interface RecipeDao {
     @Query("UPDATE recipe SET stepTimes = :stepTimes, updatedAt = :now WHERE id = :id AND deleted = 0")
     suspend fun setStepTimes(id: Long, stepTimes: String?, now: Long)
 
+    @Query("UPDATE recipe SET hiddenFromMenu = :hidden, updatedAt = :now WHERE id = :id AND deleted = 0")
+    suspend fun setHiddenFromMenu(id: Long, hidden: Boolean, now: Long)
+
     @Query("UPDATE recipe SET category = :category, subcategory = :subcategory, tags = :tags, updatedAt = :now WHERE id = :id AND deleted = 0")
     suspend fun setClassification(id: Long, category: String?, subcategory: String?, tags: String, now: Long)
 

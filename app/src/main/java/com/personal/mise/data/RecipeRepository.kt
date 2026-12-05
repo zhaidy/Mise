@@ -270,6 +270,9 @@ class RecipeRepository(
     /** 只改热量，不动用料和调料碗；会同步到别的手机 */
     suspend fun setCalories(id: Long, calories: Int?) = dao.setCalories(id, calories, System.currentTimeMillis())
 
+    /** 做不了的菜不上菜单；会同步到别的手机 */
+    suspend fun setHiddenFromMenu(id: Long, hidden: Boolean) = dao.setHiddenFromMenu(id, hidden, System.currentTimeMillis())
+
     /** 只改批注；空白就是删掉。会同步到别的手机 */
     suspend fun setNote(id: Long, note: String) =
         dao.setNote(id, note.trim().takeIf { it.isNotEmpty() }, System.currentTimeMillis())
@@ -394,6 +397,7 @@ class RecipeRepository(
                 note = remote.note,
                 review = remote.review,
                 stepTimes = remote.stepTimes,
+                hiddenFromMenu = remote.hiddenFromMenu,
             )
             val recipeId = if (existing == null) dao.insert(row) else { dao.update(row); existing.id }
 

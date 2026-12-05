@@ -32,6 +32,7 @@ data class SyncedRecipe(
     val review: String? = null,
     /** AI 估的步骤时长（StepTimes 的 JSON），没估过为空 */
     val stepTimes: String? = null,
+    val hiddenFromMenu: Boolean = false,
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "schema" to SCHEMA,
@@ -51,6 +52,7 @@ data class SyncedRecipe(
         "note" to note,
         "review" to review,
         "stepTimes" to stepTimes,
+        "hiddenFromMenu" to hiddenFromMenu,
         "ingredients" to ingredients.map { mapOf("name" to it.name, "amountText" to it.amountText, "kind" to it.kind) },
         // image 只放第一张，给还不认 images 的旧版本看
         "steps" to steps.map {
@@ -90,6 +92,7 @@ data class SyncedRecipe(
                 note = r.note,
                 review = r.review,
                 stepTimes = r.stepTimes,
+                hiddenFromMenu = r.hiddenFromMenu,
                 ingredients = full.ingredients.map { SyncedIngredient(it.name, it.amountText, it.kind) },
                 steps = full.steps.map { SyncedStep(it.text, it.images, it.timerSeconds) },
                 bowls = full.bowls.map { b ->
@@ -144,6 +147,8 @@ data class SyncedRecipe(
                 note = data["note"] as String?,
                 review = data["review"] as String?,
                 stepTimes = data["stepTimes"] as String?,
+                // 旧版本写的文档没有这一项
+                hiddenFromMenu = data["hiddenFromMenu"] as Boolean? ?: false,
                 ingredients = ingredients,
                 steps = steps,
                 bowls = bowls,

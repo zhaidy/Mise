@@ -40,7 +40,7 @@ object RecipeMenu {
         today: LocalDate = LocalDate.now(),
     ): List<MenuSection> {
         fun item(r: Recipe) = lastCooked[r.uid].let { MenuItem(r, it, Freshness.of(it, today)) }
-        val (categorized, other) = recipes.partition { !it.category.isNullOrBlank() }
+        val (categorized, other) = recipes.filterNot { it.hiddenFromMenu }.partition { !it.category.isNullOrBlank() }
         val sections = categorized.groupBy { it.category!! }.entries
             .sortedWith(compareByDescending<Map.Entry<String, List<Recipe>>> { it.value.size }.thenBy { it.key })
             .map { (name, rs) ->
